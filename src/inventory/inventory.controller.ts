@@ -12,6 +12,16 @@ export class InventoryController {
     return this.inventoryService.findMovements(companyId, productId)
   }
 
+  @Get('low-stock')
+  lowStock(@Query('companyId') companyId: string) {
+    return this.inventoryService.lowStock(companyId)
+  }
+
+  @Post('low-stock/email')
+  simulateLowStockEmail(@Body('companyId') companyId: string) {
+    return this.inventoryService.simulateLowStockEmail(companyId)
+  }
+
   @Post()
   create(@Body() body: any) {
     return this.inventoryService.create(body)

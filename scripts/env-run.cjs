@@ -28,7 +28,8 @@ for (const line of content.split(/\r?\n/)) {
   env[key] = rawValue.replace(/^['"]|['"]$/g, '')
 }
 
-env.PATH = `${join(process.cwd(), 'node_modules', '.bin')}${delimiter}${env.PATH || ''}`
+const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path') || 'PATH'
+env[pathKey] = `${join(process.cwd(), 'node_modules', '.bin')}${delimiter}${env[pathKey] || ''}`
 env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --use-system-ca`.trim()
 
 const result = spawnSync(command, args, {

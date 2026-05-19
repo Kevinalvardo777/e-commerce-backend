@@ -14,6 +14,7 @@ import { ReportsModule } from './reports/reports.module'
 import { FeedbackModule } from './feedback/feedback.module'
 import { FilesModule } from './files/files.module'
 import { AuditModule } from './audit/audit.module'
+import { InvoicesModule } from './invoices/invoices.module'
 
 const appEnvironment = process.env.APP_ENV || 'local'
 
@@ -36,7 +37,8 @@ const appEnvironment = process.env.APP_ENV || 'local'
     ReportsModule,
     FeedbackModule,
     FilesModule,
-    AuditModule
+    AuditModule,
+    InvoicesModule
   ]
 })
 export class AppModule {}

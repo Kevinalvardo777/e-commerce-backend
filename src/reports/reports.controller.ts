@@ -16,4 +16,19 @@ export class ReportsController {
   topProducts(@Query('companyId') companyId: string) {
     return this.reportsService.topProducts(companyId)
   }
+
+  @Get('least-products')
+  leastProducts(@Query('companyId') companyId: string) {
+    return this.reportsService.leastProducts(companyId)
+  }
+
+  @Get('best-customers')
+  bestCustomers(@Query('companyId') companyId: string) {
+    return this.reportsService.bestCustomers(companyId)
+  }
+
+  @Get('commercial-summary')
+  commercialSummary(@Query('companyId') companyId: string) {
+    return this.reportsService.commercialSummary(companyId)
+  }
 }

@@ -11,8 +11,15 @@ enum UserRole {
   super_admin
   admin_empresa
   vendedor
+  facturacion
   bodega
   cliente
+}
+
+enum SaleStatus {
+  pendiente
+  en_cotizacion
+  facturado
 }
 
 enum OrderStatus {
@@ -28,6 +35,39 @@ enum OrderStatus {
 enum PriceType {
   PVP1
   PVP2
+}
+
+enum PaymentStatus {
+  pendiente
+  pagado
+}
+
+enum ImportType {
+  clientes
+  inventario
+  cuentas_por_cobrar
+}
+
+enum ImportStatus {
+  pendiente
+  validado
+  procesado
+  con_errores
+}
+
+enum NotificationType {
+  stock_bajo
+  stock_agotado
+  cliente_mora
+  factura_por_vencer
+  factura_vencida
+  cotizacion_pendiente
+}
+
+enum NotificationSeverity {
+  info
+  warning
+  danger
 }
 
 enum FeedbackType {
@@ -48,6 +88,19 @@ enum InventoryMovementType {
   AJUSTE
 }
 
+enum InvoiceProvider {
+  CONTIFICO
+  SRI_DIRECTO
+  MANUAL
+}
+
+enum InvoiceStatus {
+  PENDIENTE
+  ENVIADO
+  AUTORIZADO
+  ERROR
+}
+
 model Company {
   id             String           @id @default(uuid())
   name           String           @unique
@@ -57,7 +110,7 @@ model Company {
   contactEmail   String?
   contactPhone   String?
   currency       String           @default("USD")
-  taxRate        Float            @default(12.0)
+  taxRate        Float            @default(15.0)
   aboutText      String?          
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -70,7 +123,28 @@ model Company {
   carts          Cart[]
   inventoryMovements InventoryMovement[]
   feedbacks      Feedback[]
+  invoices       Invoice[]
   auditLogs      AuditLog[]
+  roles          Role[]
+  sales          Sale[]
+  accountsReceivable AccountReceivable[]
+  importBatches  ImportBatch[]
+  notifications  Notification[]
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  company    Company? @relation(fields: [companyId], references: [id])
+  companyId  String?
+  key         UserRole
+  name        String
+  permissions Json
+  system      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+
+  @@unique([companyId, key])
 }
 
 model User {
@@ -80,6 +154,8 @@ model User {
   firstName      String
   lastName       String
   role           UserRole      @default(vendedor)
+  roleModel      Role?         @relation(fields: [roleId], references: [id])
+  roleId         String?
   company        Company       @relation(fields: [companyId], references: [id])
   companyId      String
   refreshTokens  RefreshToken[]
@@ -90,6 +166,10 @@ model User {
   feedbacks      Feedback[]
   auditLogs      AuditLog[]
   inventoryMovements InventoryMovement[]
+  assignedCustomers Customer[] @relation("AssignedSeller")
+  sales          Sale[]
+  importBatches  ImportBatch[]
+  notifications  Notification[]
 }
 
 model RefreshToken {
@@ -134,8 +214,11 @@ model Subcategory {
 model Product {
   id           String          @id @default(uuid())
   code         String          @unique
+  codigoProducto String?
   name         String
+  nombreProducto String?
   description  String?
+  foto         String?
   category     Category        @relation(fields: [categoryId], references: [id])
   categoryId   String
   subcategory  Subcategory?    @relation(fields: [subcategoryId], references: [id])
@@ -144,15 +227,27 @@ model Product {
   companyId    String
   images       ProductImage[]
   stock        Int             @default(0)
+  stockDisponible Int          @default(0)
+  lowStockThreshold Int         @default(50)
+  stockMinimo  Int             @default(50)
   price1       Float           @default(0)
+  pvp1Iva      Float           @default(0)
+  pvp1Desc     Float           @default(0)
   price2       Float           @default(0)
+  pvp2Iva      Float           @default(0)
+  pvp2Desc     Float           @default(0)
   discount     Float           @default(0)
+  descuento    Float           @default(0)
+  nota         String?
   active       Boolean         @default(true)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   orderItems   OrderItem[]
   cartItems    CartItem[]
+  saleItems    SaleItem[]
   inventoryMovements InventoryMovement[]
+
+  @@unique([companyId, codigoProducto])
 }
 
 model ProductImage {
@@ -168,19 +263,144 @@ model Customer {
   company       Company  @relation(fields: [companyId], references: [id])
   companyId     String
   name          String
+  razonSocial   String?
   clientCode    String   @unique
+  idCliente     String?
   ruc           String?
   dni           String?
+  cedula        String?
   phones        String?
+  telefono      String?
   email         String?
   province      String?
   canton        String?
   address       String?
   contactPerson String?
+  personaRelacionada String?
   customerType  String?
+  paymentTerms   String   @default("30 dias")
+  diasCredito    Int      @default(30)
+  creditLimit    Float    @default(0)
+  montoCredito   Float    @default(0)
+  outstandingBalance Float @default(0)
+  nota          String?
+  vendedorAsignado User?  @relation("AssignedSeller", fields: [vendedorAsignadoId], references: [id])
+  vendedorAsignadoId String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   orders        Order[]
+  sales         Sale[]
+  accountsReceivable AccountReceivable[]
+
+  @@unique([companyId, idCliente])
+}
+
+model Sale {
+  id                  String      @id @default(uuid())
+  idVenta             String      @unique
+  fechaActual         DateTime    @default(now())
+  company             Company     @relation(fields: [companyId], references: [id])
+  companyId           String
+  customer            Customer    @relation(fields: [clienteId], references: [id])
+  clienteId           String
+  vendedor            User?       @relation(fields: [vendedorId], references: [id])
+  vendedorId          String?
+  estadoVenta         SaleStatus  @default(pendiente)
+  plazo               Int         @default(30)
+  abono               Float       @default(0)
+  subtotal            Float       @default(0)
+  descuentoTotal      Float       @default(0)
+  total               Float       @default(0)
+  observaciones       String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  items               SaleItem[]
+  accountsReceivable  AccountReceivable[]
+}
+
+model SaleItem {
+  id                  String    @id @default(uuid())
+  sale                Sale      @relation(fields: [saleId], references: [id])
+  saleId              String
+  product             Product   @relation(fields: [productId], references: [id])
+  productId           String
+  fotoProducto        String?
+  nombreProducto      String
+  descuentoPorcentaje Float     @default(0)
+  cantidad            Int       @default(1)
+  tipoPrecio          PriceType @default(PVP1)
+  pvpDesc             Float     @default(0)
+  subtotal            Float     @default(0)
+  montoDesc           Float     @default(0)
+  total               Float     @default(0)
+}
+
+model AccountReceivable {
+  id             String        @id @default(uuid())
+  company        Company       @relation(fields: [companyId], references: [id])
+  companyId      String
+  customer       Customer      @relation(fields: [clienteId], references: [id])
+  clienteId      String
+  sale           Sale?         @relation(fields: [ventaId], references: [id])
+  ventaId        String?
+  numeroFactura  String
+  fechaEmision   DateTime
+  fechaVencimiento DateTime?
+  valorTotal     Float         @default(0)
+  valorAbonado   Float         @default(0)
+  saldoPendiente Float         @default(0)
+  estadoPago     PaymentStatus @default(pendiente)
+  observaciones  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([companyId, numeroFactura])
+}
+
+model ImportBatch {
+  id                 String       @id @default(uuid())
+  company            Company      @relation(fields: [companyId], references: [id])
+  companyId          String
+  importedBy         User?        @relation(fields: [importedById], references: [id])
+  importedById       String?
+  type               ImportType
+  status             ImportStatus @default(pendiente)
+  fileName           String
+  columnMapping      Json?
+  totalRows          Int          @default(0)
+  createdRecords     Int          @default(0)
+  updatedRecords     Int          @default(0)
+  errorRecords       Int          @default(0)
+  createdAt          DateTime     @default(now())
+  processedAt        DateTime?
+  errors             ImportError[]
+}
+
+model ImportError {
+  id            String      @id @default(uuid())
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id])
+  importBatchId String
+  rowNumber     Int
+  field         String?
+  message       String
+  rawData       Json?
+  createdAt     DateTime    @default(now())
+}
+
+model Notification {
+  id          String               @id @default(uuid())
+  company     Company              @relation(fields: [companyId], references: [id])
+  companyId   String
+  user        User?                @relation(fields: [userId], references: [id])
+  userId      String?
+  type        NotificationType
+  severity    NotificationSeverity @default(info)
+  title       String
+  message     String
+  entity      String?
+  entityId    String?
+  readAt      DateTime?
+  createdAt   DateTime             @default(now())
 }
 
 model Order {
@@ -198,11 +418,15 @@ model Order {
   subtotal        Float       @default(0)
   discountPercent Float       @default(0)
   discountAmount  Float       @default(0)
+  taxableAmount   Float       @default(0)
+  taxRate         Float       @default(15)
+  taxAmount       Float       @default(0)
   total           Float       @default(0)
   notes           String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   items           OrderItem[]
+  invoice         Invoice?
 }
 
 model OrderItem {
@@ -277,6 +501,26 @@ model Feedback {
   updatedAt   DateTime       @updatedAt
 }
 
+model Invoice {
+  id              String          @id @default(uuid())
+  company         Company         @relation(fields: [companyId], references: [id])
+  companyId       String
+  order           Order           @relation(fields: [orderId], references: [id])
+  orderId         String          @unique
+  provider        InvoiceProvider @default(CONTIFICO)
+  status          InvoiceStatus   @default(PENDIENTE)
+  invoiceNumber   String?
+  accessKey       String?
+  rideUrl         String?
+  xmlUrl          String?
+  providerPayload Json?
+  providerMessage String?
+  sentAt          DateTime?
+  authorizedAt    DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
 model AuditLog {
   id        String    @id @default(uuid())
   company   Company   @relation(fields: [companyId], references: [id])
@@ -284,7 +528,10 @@ model AuditLog {
   user      User?     @relation(fields: [userId], references: [id])
   userId    String?
   entity    String
+  entityId  String?
   action    String
   changes   Json
+  previousData Json?
+  newData   Json?
   createdAt DateTime  @default(now())
 }

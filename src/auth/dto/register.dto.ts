@@ -3,24 +3,24 @@ import { UserRole } from '@prisma/client'
 
 export class RegisterDto {
   @IsEmail()
-  email: string
+  email!: string
 
   @IsString()
   @IsNotEmpty()
-  password: string
+  password!: string
 
   @IsString()
   @IsNotEmpty()
-  firstName: string
+  firstName!: string
 
   @IsString()
   @IsNotEmpty()
-  lastName: string
+  lastName!: string
 
   @IsEnum(UserRole)
-  role: UserRole
+  role!: UserRole
 
   @IsString()
   @IsNotEmpty()
-  companyId: string
+  companyId!: string
 }

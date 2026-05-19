@@ -6,7 +6,7 @@ const prisma = new PrismaClient()
 async function main() {
   const company = await prisma.company.upsert({
     where: { name: 'PROMERCA' },
-    update: {},
+    update: { taxRate: 15 },
     create: {
       id: 'PROMERCA',
       name: 'PROMERCA',
@@ -16,7 +16,7 @@ async function main() {
       contactEmail: 'info@promerca.com',
       contactPhone: '+593123456789',
       currency: 'USD',
-      taxRate: 12,
+      taxRate: 15,
       aboutText: 'Plataforma B2B para ventas de confección y papelería con administración de pedidos, cotizaciones y stock.'
     }
   })
@@ -76,6 +76,7 @@ async function main() {
       subcategoryId: subAgujas.id,
       companyId: company.id,
       stock: 185,
+      lowStockThreshold: 80,
       price1: 7.95,
       price2: 10.34,
       images: { create: [{ url: 'https://via.placeholder.com/500x350?text=AGUJAS+SINGER+9' }] }
@@ -93,6 +94,7 @@ async function main() {
       subcategoryId: subAgujas.id,
       companyId: company.id,
       stock: 345,
+      lowStockThreshold: 80,
       price1: 7.95,
       price2: 10.34,
       images: { create: [{ url: 'https://via.placeholder.com/500x350?text=AGUJAS+SINGER+11' }] }
@@ -110,6 +112,7 @@ async function main() {
       subcategoryId: subAgujas.id,
       companyId: company.id,
       stock: 2163,
+      lowStockThreshold: 80,
       price1: 7.95,
       price2: 10.34,
       images: { create: [{ url: 'https://via.placeholder.com/500x350?text=AGUJAS+SINGER+14' }] }
@@ -127,6 +130,7 @@ async function main() {
       subcategoryId: subCrochet.id,
       companyId: company.id,
       stock: 72,
+      lowStockThreshold: 50,
       price1: 2.5,
       price2: 3.1,
       images: { create: [{ url: 'https://via.placeholder.com/500x350?text=AGUJAS+CROCHET' }] }
@@ -144,6 +148,7 @@ async function main() {
       subcategoryId: subPompones.id,
       companyId: company.id,
       stock: 60,
+      lowStockThreshold: 50,
       price1: 7.16,
       price2: 8.6,
       images: { create: [{ url: 'https://via.placeholder.com/500x350?text=BORLAS+BLANCA' }] }
@@ -161,6 +166,7 @@ async function main() {
       subcategoryId: subPompones.id,
       companyId: company.id,
       stock: 36,
+      lowStockThreshold: 50,
       price1: 7.16,
       price2: 9.3,
       images: { create: [{ url: 'https://via.placeholder.com/500x350?text=BORLAS+ROSA' }] }
@@ -169,7 +175,7 @@ async function main() {
 
   const cliente1 = await prisma.customer.upsert({
     where: { clientCode: 'CLIENTE1' },
-    update: {},
+    update: { paymentTerms: '30 dias', creditLimit: 1200, outstandingBalance: 280 },
     create: {
       companyId: company.id,
       name: 'ADELA CECIBEL SALAS SALTOS',
@@ -182,13 +188,17 @@ async function main() {
       canton: 'QUEVEDO',
       address: 'QUEVEDO / MERCADO #3 ISLA #1',
       contactPerson: 'ADELA SALAS',
-      customerType: 'Distribuidor'
+      customerType: 'Distribuidor',
+      paymentTerms: '30 dias',
+      creditLimit: 1200,
+      outstandingBalance: 280
     }
   })
 
+
   const cliente2 = await prisma.customer.upsert({
     where: { clientCode: 'CLIENTE2' },
-    update: {},
+    update: { paymentTerms: '60 dias', creditLimit: 600, outstandingBalance: 525 },
     create: {
       companyId: company.id,
       name: 'ALEJANDRO FELIX DIAZ',
@@ -201,13 +211,16 @@ async function main() {
       canton: 'QUITO',
       address: 'HUACHI Y SABANILLA',
       contactPerson: 'ALEJANDRO DIAZ',
-      customerType: 'Mayorista'
+      customerType: 'Mayorista',
+      paymentTerms: '60 dias',
+      creditLimit: 600,
+      outstandingBalance: 525
     }
   })
 
   await prisma.order.upsert({
     where: { orderNumber: 'COTIZACION00002' },
-    update: {},
+    update: { taxableAmount: 8, taxRate: 15, taxAmount: 1.2, total: 9.2 },
     create: {
       orderNumber: 'COTIZACION00002',
       companyId: company.id,
@@ -219,7 +232,10 @@ async function main() {
       subtotal: 8,
       discountPercent: 0,
       discountAmount: 0,
-      total: 8,
+      taxableAmount: 8,
+      taxRate: 15,
+      taxAmount: 1.2,
+      total: 9.2,
       notes: 'Cotización enviada al cliente.',
       items: {
         create: [{
@@ -238,7 +254,7 @@ async function main() {
 
   await prisma.order.upsert({
     where: { orderNumber: 'COTIZACION00003' },
-    update: {},
+    update: { taxableAmount: 7.16, taxRate: 15, taxAmount: 1.07, total: 8.23 },
     create: {
       orderNumber: 'COTIZACION00003',
       companyId: company.id,
@@ -250,7 +266,10 @@ async function main() {
       subtotal: 7.16,
       discountPercent: 0,
       discountAmount: 0,
-      total: 7.16,
+      taxableAmount: 7.16,
+      taxRate: 15,
+      taxAmount: 1.07,
+      total: 8.23,
       notes: 'Cotización creada desde venta directa.',
       items: {
         create: [{
